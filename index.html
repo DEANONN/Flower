@@ -1,0 +1,59 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Цветок для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}</style>
+<canvas></canvas>
+<script>
+const TEXT='люблю•тебя•';   // тут можно поменять надпись
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const cv=document.querySelector('canvas'),g=cv.getContext('2d');
+let W,H;function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+const P=[],R=Math.random,TAU=Math.PI*2;
+const add=(x,y,z,c,o,l=1)=>P.push({x,y,z,c,o,l,a:R()*TAU,d:2+R()*3});
+// лепестки: три слоя
+[[1,8,0,0],[.74,7,.4,.18],[.5,5,.1,.32]].forEach(([len,n,turn,depth])=>{
+ for(let k=0;k<n;k++)for(let i=0;i<650;i++){
+  const u=Math.sqrt(R()),v=R()*2-1,a=k/n*TAU+turn+v*(Math.PI/n)*1.25*Math.sqrt(1-u*u*u*.8),r=u*len;
+  add(Math.cos(a)*r,Math.sin(a)*r+.55,depth+u*u*.25-Math.abs(v)*.08,[255,120,165],.45+u*.45,.6+u*.35+(1-Math.abs(v))*.2);
+ }});
+for(let i=0;i<700;i++){const r=Math.sqrt(R())*.27,a=R()*TAU;add(Math.cos(a)*r,Math.sin(a)*r+.55,.55-r*r,[255,214,70],.9,1.1-r)}
+// стебель и листья
+for(let i=0;i<700;i++){const t=R();add(Math.sin(t*2.5)*.1+(R()-.5)*.09,.4-t*2.2,-.15,[90,200,110],(1-t)*.5,.8)}
+for(const s of[-1,1])for(let i=0;i<450;i++){const t=R(),w=(R()*2-1)*Math.sin(t*Math.PI)*.18;add(s*t*.65+.08,(s>0?-1:-.75)+t*.4+w,-.1,[80,185,100],.3+t*.3,.7+R()*.4)}
+
+// падающие сердечки
+const HEARTS=Array.from({length:45},()=>({x:R(),y:R(),s:8+R()*12,v:.04+R()*.07,a:R()*TAU,o:.35+R()*.55}));
+function hearts(t){
+ for(const h of HEARTS){
+  const y=((h.y+t*h.v)%1)*(H+40)-20,x=h.x*W+Math.sin(t*1.3+h.a)*18;
+  g.font=h.s+'px serif';g.fillStyle=`rgba(255,90,140,${h.o})`;
+  g.fillText('\u2665\uFE0E',x,y);
+ }
+}
+const CW=7,CH=10,ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+let start=performance.now();
+addEventListener('click',()=>{start=performance.now();tg?.HapticFeedback?.impactOccurred('light')});
+function frame(now){
+ const t=(now-start)/1000,yaw=Math.sin(t*.6)*.6,cs=Math.cos(yaw),sn=Math.sin(yaw);
+ const S=Math.min(W/2.3,H/3.4),beat=1+Math.sin(t*2.2)*.015,cells=new Map();
+ for(const p of P){
+  const b=ease((t-p.o*2.5)/1.8),x=p.x*cs+p.z*sn,z=-p.x*sn+p.z*cs,k=4/(4-z)*beat;
+  const sx=W/2+x*S*k+Math.cos(p.a)*p.d*S*(1-b),sy=H/2-(p.y+.15)*S*k+Math.sin(p.a)*p.d*S*(1-b);
+  const col=Math.round(sx/CW),row=Math.round(sy/CH),key=row*1000+col,q=cells.get(key);
+  if(!q||q.z<z)cells.set(key,{col,row,z,p,b});
+ }
+ g.fillStyle='#000';g.fillRect(0,0,W,H);
+ g.font='bold 11px monospace';g.textAlign='center';g.textBaseline='middle';
+ for(const{col,row,z,p,b}of cells.values()){
+  const i=((col+row*3)%TEXT.length+TEXT.length)%TEXT.length;
+  const l=p.l*(.85+z*.3)*(.9+.1*Math.sin(t*3+p.a));
+  g.fillStyle=`rgba(${p.c.map(c=>Math.min(255,c*l)|0)},${.15+.85*b})`;
+  g.fillText(TEXT[i],col*CW,row*CH);
+ }
+ hearts(t);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>
